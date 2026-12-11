@@ -1,6 +1,7 @@
 #ifndef PERIODIC_ORBIT_ODE_ORBIT_SUPPORT_H
 #define PERIODIC_ORBIT_ODE_ORBIT_SUPPORT_H
 
+#include <main/periodic_orbit/closure_error.h>
 #include "variational_test_support.h"
 #include "newton_test_support.h"
 #include "orbit_method_assembly.h"
@@ -88,22 +89,7 @@ void perturb_sections( double amplitude, Blocks &out )
     }
 }
 
-template <class Step, class Observer = nmfd::time_steppers::detail::no_external_operations>
-double closure_error(
-    const std::shared_ptr<operations> &physical, const std::shared_ptr<Step> &rk, const X &initial, double start,
-    double period, std::size_t maximum_steps, std::shared_ptr<Observer> observer = {}
-)
-{
-    auto endpoint    = buffer( physical );
-    using integrator = nmfd::time_steppers::integration::time_integrator<operations, Step, Observer>;
-    integrator verify( physical, rk, typename integrator::params{ maximum_steps }, std::move( observer ) );
-    verify.set_time_interval( start, start + period );
-    verify.apply( initial, *endpoint );
-    if ( verify.get_status() != nmfd::time_steppers::integration_status::completed )
-        throw std::runtime_error( "Independent ODE orbit integration failed" );
-    physical->add_lin_comb( -1, initial, *endpoint );
-    return physical->norm( *endpoint );
-}
+using periodic_workflow::closure_error;
 
 template <class Model, class Assembly = orbit_benchmarks::explicit_assembly<Model>>
 struct fixture

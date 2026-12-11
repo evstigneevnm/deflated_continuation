@@ -89,6 +89,15 @@ public:
     std::size_t active_count() const { return chart_.size(); }
     const auto &deflated_operator() const { return chart_.op(); }
 
+    template <class Rechart>
+    knot_admission activate_verified( const typename Comparison::X &anchor, T parameter, T period, Rechart &&rechart )
+    {
+        require_synchronized();
+        return admit( anchor, parameter, period, [&]( const auto &root ) {
+            return chart_.append( root, rechart );
+        } );
+    }
+
     // Import one source trace at a time, before running the target seed batch.
     // A failed import leaves this knot inspectable but unusable for discovery.
     template <class PhysicalSpace, class Rechart>
@@ -139,9 +148,7 @@ public:
                 a.outcome = seed_outcome::verification_failed;
                 continue;
             }
-            const auto admission = admit( anchor, roots_.parameter(), *period, [&]( const auto &root ) {
-                return chart_.append( root, rechart );
-            } );
+            const auto admission = activate_verified( anchor, roots_.parameter(), *period, rechart );
             a.root_index         = admission.root_index;
             a.crossing           = admission.crossing;
             a.activation         = admission.activation;

@@ -27,7 +27,16 @@ namespace
 
 using ks1d_t           = nonlinear_operators::kuramoto_sivashinskiy_1d<vec_ops_real, fft_backend_t, Blocks_x_>;
 using real_vec         = typename vec_ops_real::vector_type;
-using finite_actions_t = symmetry::finite_action_registry<vec_ops_real>;
+// Deliberately omit host get/set: a registered action must run on the chosen backend.
+struct action_space
+{
+    using scalar_type = real;
+    using vector_type = real_vec;
+    using for_each_type = vec_ops_real::for_each_type;
+    vec_ops_real &ops;
+    auto get_size( const real_vec &x ) const { return ops.get_size( x ); }
+    void assign( const real_vec &x, real_vec &y ) const { ops.assign( x, y ); }
+};
 
 int checks   = 0;
 int failures = 0;
@@ -495,7 +504,8 @@ void test_affine_preconditioner_at_zero( vec_ops_real &vec_ops, ks1d_t &ks )
 
 void test_half_period_shift_equivariance( vec_ops_real &vec_ops, ks1d_t &ks )
 {
-    finite_actions_t finite_actions( &vec_ops );
+    action_space backend{ vec_ops };
+    symmetry::finite_action_registry<action_space> finite_actions( &backend );
     ks.configure_finite_symmetry_actions( finite_actions );
     const int action_index = finite_actions.find( "sine_half_period_shift" );
     check_condition( action_index >= 0, "reduced KS1D registers sine half-period shift action" );
@@ -520,6 +530,13 @@ void test_half_period_shift_equivariance( vec_ops_real &vec_ops, ks1d_t &ks )
     fill_test_vectors( vec_ops, u, du );
     finite_actions.apply( static_cast<std::size_t>( action_index ), u, shifted_u );
     finite_actions.apply( static_cast<std::size_t>( action_index ), du, shifted_du );
+    const auto original = host_vector( vec_ops, u, vec_ops.get_size( u ) );
+    const auto shifted = host_vector( vec_ops, shifted_u, original.size() );
+    for ( std::size_t i = 0; i < original.size(); ++i )
+        check_close( shifted[i], i % 2 ? original[i] : -original[i], real( 0 ), "half shift Fourier parity" );
+    vec_ops.assign( shifted_u, action_f );
+    finite_actions.pullback( action_index, action_f, action_f );
+    check_vector_close( vec_ops, action_f, u, real( 0 ), "in-place inverse half shift" );
 
     const real lambda = real( 4.25 );
     ks.F( u, lambda, f );

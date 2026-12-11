@@ -81,6 +81,10 @@ struct branch_flights
         auto matcher = std::make_shared<matching>( physical, coords, layout, std::move( segments ), rates.replay );
         op           = std::make_shared<orbit>( matcher, rates, coords );
     }
+    auto verifier( double h, std::size_t budget ) const
+    {
+        return branch_flights( physical, layout, pilot_parameter, period, h, budget );
+    }
     auto workspace() const
     {
         return nmfd::detail::vector_wrap<space, true, true>( *coords );

@@ -253,6 +253,9 @@ public:
         return result;
     }
 
+    // Metadata-only access does not bind solvers or open any curve output files.
+    const Curve &archived_curve( std::size_t index ) const { return curve_container.at( index ); }
+
     std::vector<curve_point_type> get_curve_points_vector( int curve_number_ )
     {
         try

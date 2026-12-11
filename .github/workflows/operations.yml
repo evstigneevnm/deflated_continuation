@@ -3305,6 +3305,21 @@ jobs:
           if [ "${GITHUB_ACTIONS:-}" = "true" ]; then export PYTHON=/usr/bin/python3; fi
           OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 timeout 1200s "${PYTHON:-python3}" source/periodic_orbit/tests/check_branch_restart.py \
             "$KS1D_BUILD/test_periodic_orbit_ks1d_periodic_continuation_driver_cpu.bin" "$KS1D_BUILD/orbit_restart" --diagram ks1d
+      - name: Sample and render a fixed-parameter KS1D trajectory
+        run: |
+          KS1D_BUILD="$BUILD_DIR/ks1d_sym_cpu_omp"
+          make KS1D_trajectory_cpu_omp CONFIG_FILE="$CONFIG_FILE" BUILD_DIR="$KS1D_BUILD"
+          if [ "${GITHUB_ACTIONS:-}" = "true" ]; then export PYTHON=/usr/bin/python3; fi
+          "${PYTHON:-python3}" source/models/KS_1D/tests/check_trajectory.py "$KS1D_BUILD/KS1D_trajectory_cpu_omp.bin"
+      - name: Add and render a periodic branch without changing the stationary project
+        run: |
+          KS1D_BUILD="$BUILD_DIR/ks1d_sym_cpu_omp"
+          make KS1D_periodic_cpu_omp CONFIG_FILE="$CONFIG_FILE" BUILD_DIR="$KS1D_BUILD"
+          if [ "${GITHUB_ACTIONS:-}" = "true" ]; then export PYTHON=/usr/bin/python3; fi
+          "${PYTHON:-python3}" source/models/KS_1D/tests/check_snapshot_deflation.py \
+            "$KS1D_BUILD/KS1D_trajectory_cpu_omp.bin" "$KS1D_BUILD/KS1D_periodic_cpu_omp.bin"
+          timeout 600s "${PYTHON:-python3}" source/periodic_orbit/tests/check_ks1d_bd_launcher.py \
+            "$KS1D_BUILD/KS1D_bd_cpu_omp.bin" "$KS1D_BUILD/KS1D_periodic_cpu_omp.bin"
       - uses: actions/upload-artifact@v4
         with:
           name: ks1d-n24-mixed-bd

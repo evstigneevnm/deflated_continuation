@@ -465,6 +465,8 @@ public:
         return current_segment_id;
     }
 
+    const b_d_container_t &archived_points() const { return container; }
+
     std::size_t point_count() const
     {
         return container.size();

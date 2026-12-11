@@ -126,6 +126,10 @@ struct continuation_fixture
         auto matcher = std::make_shared<matching>( physical, coords, layout, std::move( segments ), rate );
         op           = std::make_shared<orbit>( matcher, b, coords );
     }
+    auto verifier( double h, std::size_t budget ) const
+    {
+        return continuation_fixture( physical, layout, pilot_parameter, period, h, budget );
+    }
     auto workspace() const
     {
         nmfd::detail::vector_wrap<space, false, false> x( *coords );

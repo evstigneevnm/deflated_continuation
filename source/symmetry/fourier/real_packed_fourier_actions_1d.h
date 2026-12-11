@@ -2,7 +2,9 @@
 #define __SYMMETRY_FOURIER_REAL_PACKED_FOURIER_ACTIONS_1D_H__
 
 #include <cstddef>
+#include <type_traits>
 #include <vector>
+#include <scfd/utils/device_tag.h>
 
 #include <symmetry/finite_action_registry.h>
 
@@ -32,6 +34,14 @@ void add_real_packed_negative_reflection_action( Registry &registry )
     registry.add( "real_packed_negative_reflection", action, action );
 }
 
+template <class T>
+struct sine_half_shift_kernel
+{
+    const T *in;
+    T *out;
+    __DEVICE_TAG__ void operator()( std::ptrdiff_t i ) const { out[i] = i % 2 ? in[i] : -in[i]; }
+};
+
 template <class Registry>
 void add_sine_half_period_shift_action( Registry &registry )
 {
@@ -41,17 +51,20 @@ void add_sine_half_period_shift_action( Registry &registry )
 
     auto      *vec_ops = registry.vector_operations();
     const auto action  = [vec_ops]( const vector_type &source, vector_type &destination ) {
-        std::vector<scalar_type> host( vec_ops->get_size( source ), scalar_type( 0 ) );
-        vec_ops->get( source, host.data(), host.size() );
-        for ( std::size_t i = 0; i < host.size(); ++i )
+        const auto n = vec_ops->get_size( source );
+        if ( n != vec_ops->get_size( destination ) )
+            throw std::invalid_argument( "Half-period shift dimension mismatch" );
+        if constexpr ( std::is_same_v<vector_type, std::vector<scalar_type>> )
         {
-            const std::size_t mode = i + 1;
-            if ( mode % 2 == 1 )
-            {
-                host[i] = -host[i];
-            }
+            for ( std::size_t i = 0; i < source.size(); ++i )
+                destination[i] = i % 2 ? source[i] : -source[i];
         }
-        vec_ops->set( host.data(), destination, host.size() );
+        else
+        {
+            typename vector_operations_type::for_each_type loop;
+            loop( sine_half_shift_kernel<scalar_type>{ source.raw_ptr(), destination.raw_ptr() }, n );
+            loop.wait();
+        }
     };
 
     registry.add( "sine_half_period_shift", action, action );

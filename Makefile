@@ -971,6 +971,22 @@ KS1D_bd_cpu_omp: source/models/KS_1D/KS1D_bd.cpp $(KS1D_MODEL_HEADERS) $(KS1D_LI
 KS1D_full_bd_cpu_omp: source/models/KS_1D/KS1D_full_bd.cpp $(KS1D_FULL_MODEL_HEADERS) $(KS1D_LINEAR_SOLVER_HEADERS) $(WORKFLOW_OWNERSHIP_HEADERS) $(COMMON_FILE_OPS_HEADERS) $(SCFD_VECTOR_OPS_HEADERS) $(FFT_FACADE_HEADERS)
 	$(G++) $(G++FLAGS) -DKS1D_VECTOR_BACKEND_OMP $(SCALAR_TYPE) $(IPROJECT) $(INMFD_LINSOLVERS) $(IBOOST) source/models/KS_1D/KS1D_full_bd.cpp $(OPENMP) $(LFFTW) $(LBOOST) $(LIBBOOST) -o $(BUILD_DIR)/KS1D_full_bd_cpu_omp.bin 2>$(RESULTS)
 
+.PHONY: KS1D_trajectory_cpu_omp
+KS1D_trajectory_cpu_omp: $(BUILD_DIR)/KS1D_trajectory_cpu_omp.bin
+
+$(BUILD_DIR)/KS1D_trajectory_cpu_omp.bin: source/models/KS_1D/KS1D_trajectory.cpp $(CONFIG_FILE) | $(BUILD_STAMP)
+	$(G++) $(G++FLAGS) -DKS1D_VECTOR_BACKEND_OMP -DSCALAR_TYPE=double -I source $(ITIME_STEPPER) -MMD -MP -MF $@.d -MT $@ $< $(OPENMP) $(LFFTW) -o $@
+
+-include $(BUILD_DIR)/KS1D_trajectory_cpu_omp.bin.d
+
+.PHONY: KS1D_periodic_cpu_omp
+KS1D_periodic_cpu_omp: $(BUILD_DIR)/KS1D_periodic_cpu_omp.bin
+
+$(BUILD_DIR)/KS1D_periodic_cpu_omp.bin: source/models/KS_1D/KS1D_periodic.cpp source/models/KS_1D/periodic_snapshot_discovery.h $(CONFIG_FILE) | $(BUILD_DIR)/dir_tag.out
+	$(G++) $(G++FLAGS) -DKS1D_VECTOR_BACKEND_OMP -DSCALAR_TYPE=double -I source $(ITIME_STEPPER) $(INMFD_NEWTON) $(IBOOST) -MMD -MP -MF $@.d -MT $(abspath $@) -MT $(patsubst $(CURDIR)/%,%,$(abspath $@)) $< $(OPENMP) $(LFFTW) $(LBOOST) $(LIBBOOST) -o $@
+
+-include $(BUILD_DIR)/KS1D_periodic_cpu_omp.bin.d
+
 KS1D_bd: KS1D_bd_cuda
 
 KS1D_bd_hip: source/models/KS_1D/KS1D_bd.cpp $(KS1D_MODEL_HEADERS) $(KS1D_LINEAR_SOLVER_HEADERS) $(WORKFLOW_OWNERSHIP_HEADERS) $(COMMON_FILE_OPS_HEADERS) $(SCFD_VECTOR_OPS_HEADERS) $(FFT_FACADE_HEADERS) source/common/hip_init_scfd.h $(KS1D_HIP_REDUCTION_OBJECT)
@@ -1420,6 +1436,7 @@ $(BUILD_DIR)/ch_energy_benchmark_hip.bin $(BUILD_DIR)/ch_fourier_benchmark_hip.b
 
 PERIODIC_SECTION_HEADERS = $(wildcard source/periodic_orbit/*.h source/periodic_orbit/events/*.h source/periodic_orbit/sections/*.h source/periodic_orbit/sections/detail/*.h source/periodic_orbit/matching/*.h source/periodic_orbit/flows/*.h source/periodic_orbit/tests/*.h)
 PERIODIC_SECTION_DEPS = $(PERIODIC_SECTION_HEADERS) $(TIME_STEPPER_HEADERS) $(TIME_STEPPER_VECTOR_WRAP_HEADER) $(SCFD_VECTOR_OPS_HEADERS) source/containers/bifurcation_diagram/observable_column.h
+PERIODIC_SECTION_DEPS += $(wildcard source/main/periodic_orbit/*.h)
 test_periodic_orbit_poincare_implicit_%.bin: PERIODIC_SECTION_TEST_FLAGS = $(INMFD_NEWTON)
 test_periodic_orbit_poincare_bdf_%.bin: PERIODIC_SECTION_TEST_FLAGS = $(INMFD_NEWTON)
 test_periodic_orbit_prepared_bdf_derivatives_%.bin test_periodic_orbit_prepared_bdf_matching_%.bin: PERIODIC_SECTION_TEST_FLAGS = $(INMFD_NEWTON)
